@@ -96,13 +96,6 @@ controller:
                           credentials('github-pat')
                         }
                         branches('*/main')
-                        extensions {
-                          // Manifest-only commits (deploy/) must not trigger a rebuild of the app.
-                          pathRestriction {
-                            includedRegions('app/.*\nJenkinsfile')
-                            excludedRegions('deploy/.*')
-                          }
-                        }
                       }
                     }
                     scriptPath('Jenkinsfile')
