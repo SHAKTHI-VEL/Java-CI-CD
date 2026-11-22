@@ -113,15 +113,18 @@ pipeline {
         stage('Trivy scan') {
           steps {
             container('trivy') {
+              // One scan per architecture; the readable table is rendered from the JSON report.
+              // Generous timeout: a node with a cold cache must fetch ~1 GB of vulnerability databases.
               sh '''
+                rc=0
                 for arch in amd64 arm64; do
                   trivy image --input app/target/image-${arch}.tar \
                     --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-                    --format json --output trivy-${arch}.json
-                  trivy image --input app/target/image-${arch}.tar \
-                    --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-                    --exit-code 1 --no-progress
+                    --timeout 20m --no-progress --exit-code 1 \
+                    --format json --output trivy-${arch}.json || rc=1
+                  trivy convert --format table trivy-${arch}.json
                 done
+                exit $rc
               '''
             }
           }

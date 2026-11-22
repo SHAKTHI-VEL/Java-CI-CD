@@ -47,3 +47,15 @@ monitoring-up:
 		-n monitoring --create-namespace -f helm-values/kube-prometheus-stack.yaml --version 93.7.0 --timeout 10m
 	helm --kube-context kind-$(CLUSTER) upgrade argo-rollouts argo/argo-rollouts -n argo-rollouts \
 		-f helm-values/argo-rollouts.yaml --version 2.43.12
+
+.PHONY: warm-caches
+warm-caches:
+	./scripts/warm-caches.sh
+
+.PHONY: argo-up
+argo-up:
+	helm repo add argo https://argoproj.github.io/argo-helm
+	helm --kube-context kind-$(CLUSTER) upgrade --install argocd argo/argo-cd -n argocd --create-namespace \
+		-f helm-values/argocd.yaml --version 10.18.2 --timeout 5m
+	helm --kube-context kind-$(CLUSTER) upgrade --install argo-rollouts argo/argo-rollouts -n argo-rollouts --create-namespace \
+		-f helm-values/argo-rollouts.yaml --version 2.43.12 --timeout 5m
