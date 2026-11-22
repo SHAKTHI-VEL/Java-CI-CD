@@ -496,7 +496,7 @@
           "unit": "reqps",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": true,
             "stacking": {
@@ -567,7 +567,7 @@
           "unit": "s",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": true,
             "stacking": {
@@ -620,7 +620,7 @@
           "unit": "reqps",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": true,
             "stacking": {
@@ -673,7 +673,7 @@
           "unit": "s",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": true,
             "stacking": {
@@ -711,8 +711,8 @@
     {
       "id": 13,
       "type": "timeseries",
-      "title": "Heap used vs max, per pod",
-      "description": "",
+      "title": "Heap used, per pod",
+      "description": "Heap in use. The Heap used tile above shows it as a share of the configured maximum.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -730,17 +730,8 @@
             "uid": "${datasource}"
           },
           "expr": "sum by (pod)(jvm_memory_used_bytes{area=\"heap\",application=~\"$application\",image=~\"$image\"})",
-          "legendFormat": "used {{pod}}",
+          "legendFormat": "{{pod}}",
           "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum by (pod)(jvm_memory_max_bytes{area=\"heap\",application=~\"$application\",image=~\"$image\"})",
-          "legendFormat": "max {{pod}}",
-          "refId": "B"
         }
       ],
       "fieldConfig": {
@@ -748,13 +739,14 @@
           "unit": "bytes",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": true,
             "stacking": {
               "mode": "none"
             }
-          }
+          },
+          "min": 0
         },
         "overrides": []
       },
@@ -801,7 +793,7 @@
           "unit": "s",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": true,
             "stacking": {
@@ -863,7 +855,7 @@
           "unit": "short",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": true,
             "stacking": {
@@ -925,7 +917,7 @@
           "unit": "percentunit",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": true,
             "stacking": {
@@ -979,7 +971,7 @@
           "unit": "s",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": true,
             "stacking": {
@@ -1120,7 +1112,7 @@
           "unit": "short",
           "custom": {
             "lineWidth": 1,
-            "fillOpacity": 15,
+            "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": true,
             "stacking": {
