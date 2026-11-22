@@ -16,7 +16,7 @@ rules:
     verbs: ["get", "list", "watch"]
   - apiGroups: ["argoproj.io"]
     resources: ["rollouts/status"]
-    verbs: ["patch", "update"]   # promote = clear pauseConditions, abort = set abort
+    verbs: ["get", "patch", "update"]   # kubectl patch --subresource reads first; promote = clear pauseConditions, abort = set abort
   - apiGroups: [""]
     resources: ["pods", "services"]
     verbs: ["get", "list"]
