@@ -1,0 +1,21 @@
+# Scrapes every demo pod (active and preview). `image` and `revision` labels let dashboards compare blue vs green.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: demo
+  namespace: demo
+spec:
+  namespaceSelector:
+    matchNames: [demo]
+  selector:
+    matchLabels:
+      app: demo
+  podMetricsEndpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: 15s
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_container_image]
+          targetLabel: image
+        - sourceLabels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash]
+          targetLabel: revision

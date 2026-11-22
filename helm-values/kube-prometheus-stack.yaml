@@ -1,0 +1,62 @@
+# Monitoring for kind, trimmed for a laptop already running Jenkins, SonarQube and Harbor.
+fullnameOverride: monitoring
+alertmanager:
+  enabled: false
+# kind's control-plane components aren't scrapeable from outside the node; skip them.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+kubeEtcd: { enabled: false }
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    # Pick up PodMonitors/ServiceMonitors/rules from any namespace, not just those labelled for this release.
+    podMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 200m, memory: 400Mi }
+      limits: { memory: 1Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests: { storage: 5Gi }
+prometheusOperator:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 192Mi }
+kube-state-metrics:
+  resources:
+    requests: { cpu: 20m, memory: 48Mi }
+    limits: { memory: 128Mi }
+nodeExporter:
+  resources:
+    requests: { cpu: 20m, memory: 24Mi }
+    limits: { memory: 64Mi }
+grafana:
+  adminPassword: grafana-local-12345   # local kind only
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 768Mi }   # 384Mi was OOM-killed during startup
+  # Grafana 12 starts slowly on a loaded laptop; don't let probes kill it mid-boot.
+  livenessProbe:
+    initialDelaySeconds: 120
+    failureThreshold: 20
+  readinessProbe:
+    initialDelaySeconds: 30
+    failureThreshold: 20
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - grafana.local
+  # Load every ConfigMap labelled grafana_dashboard=1, from any namespace.
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+  defaultDashboardsEnabled: true

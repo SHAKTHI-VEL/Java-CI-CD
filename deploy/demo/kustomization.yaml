@@ -4,7 +4,20 @@ resources:
   - rollout.yaml
   - services.yaml
   - ingress.yaml
+  - podmonitor.yaml
 # The pipeline bumps this tag (and APP_VERSION) when it publishes a new image.
 images:
   - name: harbor.local/library/demo
     newTag: 13-8060abd
+
+# Grafana picks up any ConfigMap labelled grafana_dashboard=1 (sidecar searches all namespaces),
+# so the dashboard is versioned in Git and deployed by Argo CD like everything else.
+configMapGenerator:
+  - name: grafana-dashboard-spring-boot
+    namespace: monitoring
+    files:
+      - spring-boot.json=dashboards/spring-boot.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"

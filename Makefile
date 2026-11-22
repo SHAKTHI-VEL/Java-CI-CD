@@ -39,3 +39,11 @@ argocd-app:
 .PHONY: jenkins-rbac
 jenkins-rbac:
 	kubectl --context kind-$(CLUSTER) apply -f manifests/jenkins-deploy-rbac.yaml
+
+.PHONY: monitoring-up
+monitoring-up:
+	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+	helm --kube-context kind-$(CLUSTER) upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+		-n monitoring --create-namespace -f helm-values/kube-prometheus-stack.yaml --version 93.7.0 --timeout 10m
+	helm --kube-context kind-$(CLUSTER) upgrade argo-rollouts argo/argo-rollouts -n argo-rollouts \
+		-f helm-values/argo-rollouts.yaml --version 2.43.12
