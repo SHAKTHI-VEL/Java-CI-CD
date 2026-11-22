@@ -35,3 +35,7 @@ sonarqube-up:
 .PHONY: argocd-app
 argocd-app:
 	kubectl --context kind-$(CLUSTER) apply -f deploy/argocd/application.yaml
+
+.PHONY: jenkins-rbac
+jenkins-rbac:
+	kubectl --context kind-$(CLUSTER) apply -f manifests/jenkins-deploy-rbac.yaml

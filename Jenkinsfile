@@ -6,7 +6,9 @@ pipeline {
   options {
     timestamps()
     timeout(time: 45, unit: 'MINUTES')
-    disableConcurrentBuilds(abortPrevious: true)
+    // Queue, don't abort: this pipeline's own deploy/ commit triggers a (skipped) build while it is
+    // still running, and aborting the running one would kill it mid load test.
+    disableConcurrentBuilds()
   }
 
   environment {
@@ -14,6 +16,11 @@ pipeline {
     IMAGE_REPO = 'harbor.local/library/demo'
     // Jib needs these to talk to Harbor, which serves plain HTTP on kind.
     JIB_HTTP   = '-Djib.allowInsecureRegistries=true -DsendCredentialsOverHttp=true'
+    PREVIEW_HOST = 'demo-preview.demo.svc.cluster.local'
+    ACTIVE_HOST  = 'demo-active.demo.svc.cluster.local'
+    // Load-test gate: both must hold on the preview (new) version before it is promoted.
+    MAX_ERROR_PCT = '1'
+    MAX_P95_MS    = '500'
   }
 
   stages {
@@ -128,6 +135,102 @@ pipeline {
               }
             }
             echo "Pushed ${env.IMAGE_REPO}:${env.IMAGE_TAG}"
+          }
+        }
+        stage('Update deployment manifests') {
+          steps {
+            // Committing the new tag to deploy/ is what makes Argo CD create the blue-green preview.
+            withCredentials([usernamePassword(credentialsId: 'github-write', usernameVariable: 'GH_USER', passwordVariable: 'GH_PASS')]) {
+              sh '''
+                set +x
+                export GIT_TERMINAL_PROMPT=0
+                export GIT_ASKPASS="$(mktemp)"
+                printf '#!/bin/sh\ncase "$1" in Username*) echo "$GH_USER";; *) echo "$GH_PASS";; esac\n' > "$GIT_ASKPASS"
+                chmod +x "$GIT_ASKPASS"
+                set -e
+                git config user.name  "jenkins-ci"
+                git config user.email "jenkins-ci@local"
+                git fetch -q origin main
+                git checkout -q -B ci-deploy origin/main
+                sed -i "s/newTag: .*/newTag: ${IMAGE_TAG}/" deploy/demo/kustomization.yaml
+                sed -i '/name: APP_VERSION/{n;s/value: .*/value: "'"${IMAGE_TAG}"'"/}' deploy/demo/rollout.yaml
+                git add deploy
+                git commit -q -m "ci: deploy demo ${IMAGE_TAG}"
+                git push -q origin HEAD:main
+                rm -f "$GIT_ASKPASS"
+              '''
+            }
+            script { env.DEPLOYED = 'true' }
+          }
+        }
+
+        stage('Wait for preview') {
+          steps {
+            container('kubectl') {
+              sh '''
+                kubectl -n argocd annotate application demo argocd.argoproj.io/refresh=hard --overwrite
+                for i in $(seq 1 60); do
+                  v=$(curl -s -m 3 http://${PREVIEW_HOST}/api/hello | grep -o '"version":"[^"]*"' | cut -d'"' -f4 || true)
+                  phase=$(kubectl -n demo get rollout demo -o jsonpath='{.status.phase}')
+                  echo "preview version=${v:-none} rollout=${phase}"
+                  if [ "$v" = "${IMAGE_TAG}" ] && [ "$phase" = "Paused" ]; then exit 0; fi
+                  sleep 10
+                done
+                echo "Preview never served ${IMAGE_TAG}"; exit 1
+              '''
+            }
+          }
+        }
+
+        stage('Load test (JMeter)') {
+          steps {
+            container('jmeter') {
+              sh '''
+                rm -rf jmeter-out && mkdir -p jmeter-out
+                export JVM_ARGS="-Xms128m -Xmx512m"
+                jmeter -n -t jmeter/load-test.jmx -l jmeter-out/results.jtl -e -o jmeter-out/report \
+                  -Jhost=${PREVIEW_HOST} -Jthreads=20 -Jrampup=10 -Jduration=60
+                sh scripts/jmeter-check.sh jmeter-out/results.jtl ${MAX_ERROR_PCT} ${MAX_P95_MS} compute
+              '''
+            }
+          }
+          post {
+            always {
+              archiveArtifacts artifacts: 'jmeter-out/results.jtl', allowEmptyArchive: true
+              publishHTML(target: [reportDir: 'jmeter-out/report', reportFiles: 'index.html',
+                                   reportName: 'JMeter report', keepAll: true, allowMissing: true, alwaysLinkToLastBuild: true])
+            }
+          }
+        }
+
+        stage('Promote') {
+          steps {
+            container('kubectl') {
+              sh '''
+                kubectl -n demo patch rollout demo --subresource=status --type merge -p '{"status":{"pauseConditions":null}}'
+                for i in $(seq 1 30); do
+                  v=$(curl -s -m 3 http://${ACTIVE_HOST}/api/hello | grep -o '"version":"[^"]*"' | cut -d'"' -f4 || true)
+                  echo "active version=${v:-none}"
+                  [ "$v" = "${IMAGE_TAG}" ] && exit 0
+                  sleep 5
+                done
+                echo "Promotion did not complete"; exit 1
+              '''
+            }
+            script { env.PROMOTED = 'true' }
+          }
+        }
+      }
+    }
+  }
+
+  post {
+    failure {
+      script {
+        if (env.DEPLOYED == 'true' && env.PROMOTED != 'true') {
+          // The new version failed its gate: keep serving the old one and tear the preview down.
+          container('kubectl') {
+            sh '''kubectl -n demo patch rollout demo --subresource=status --type merge -p '{"status":{"abort":true}}' || true'''
           }
         }
       }

@@ -49,6 +49,11 @@ controller:
       keyName: username
     - name: github-pat
       keyName: password
+    # Read/write token, used only by the "Update deployment manifests" stage to commit the new image tag.
+    - name: github-write
+      keyName: username
+    - name: github-write
+      keyName: password
   JCasC:
     defaultConfig: true
     configScripts:
@@ -74,6 +79,12 @@ controller:
                       description: Read-only GitHub token for SHAKTHI-VEL/Java-CI-CD
                       username: "${github-pat-username}"
                       password: "${github-pat-password}"
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: github-write
+                      description: Read/write GitHub token for committing deploy/ image tags
+                      username: "${github-write-username}"
+                      password: "${github-write-password}"
         unclassified:
           sonarGlobalConfiguration:
             buildWrapperEnabled: true
@@ -159,6 +170,13 @@ agent:
             resourceRequestCpu: "100m"
             resourceRequestMemory: "64Mi"
             resourceLimitMemory: "1Gi"
+          - name: kubectl
+            image: alpine/k8s:1.37.0
+            command: sleep
+            args: 99d
+            resourceRequestCpu: "50m"
+            resourceRequestMemory: "64Mi"
+            resourceLimitMemory: "512Mi"
           - name: jmeter
             image: justb4/jmeter:5.5
             command: sleep
