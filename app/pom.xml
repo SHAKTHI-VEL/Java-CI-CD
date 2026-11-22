@@ -20,6 +20,8 @@
     <!-- Overridden by Jenkins: -Dimage.repo=... -Dimage.tag=... -->
     <image.repo>localhost/library/demo</image.repo>
     <image.tag>${project.version}</image.tag>
+    <!-- TEMPORARY: deliberately vulnerable Tomcat, to prove the Trivy stage blocks the push. Revert. -->
+    <tomcat.version>11.0.20</tomcat.version>
     <jacoco.version>0.8.13</jacoco.version>
     <sonar.coverage.jacoco.xmlReportPaths>target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
   </properties>
