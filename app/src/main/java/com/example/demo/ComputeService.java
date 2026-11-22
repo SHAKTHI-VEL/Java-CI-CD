@@ -15,7 +15,6 @@ public class ComputeService {
         if (limit < 2) {
             return 0;
         }
-        simulateSlowDependency();
         boolean[] composite = new boolean[limit + 1];
         int count = 0;
         for (int i = 2; i <= limit; i++) {
@@ -27,14 +26,5 @@ public class ComputeService {
             }
         }
         return count;
-    }
-
-    /** TEMPORARY: simulates a latency regression to prove the JMeter gate blocks promotion. */
-    private static void simulateSlowDependency() {
-        try {
-            Thread.sleep(800);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 }
