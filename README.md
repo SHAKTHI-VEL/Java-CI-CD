@@ -113,6 +113,18 @@ synced from Git and healthy.
 
 ![Argo CD application tree](docs/images/argocd-app.png)
 
+### Registry: Harbor
+Each release tag is one **image index** that holds both architectures. Only `linux/amd64` runs on kind;
+the `linux/arm64` image is built and scanned on every commit, ready for the Graviton phase.
+
+![Harbor image index with linux/amd64 and linux/arm64 children](docs/images/harbor-multiarch.png)
+
+Because Jib builds are reproducible, identical source produces an identical image: these eight release
+tags, from build 1 to build 21, all resolve to a single digest. (Images are scanned by Trivy in the pipeline
+before they are pushed, so Harbor's own scanner columns are not shown.)
+
+![Eight release tags pointing at one image digest](docs/images/harbor-tags.png)
+
 ### Quality gate: SonarQube
 ![SonarQube quality gate passed](docs/images/sonarqube.png)
 
@@ -230,8 +242,8 @@ for every commit, so the comparison needs infrastructure rather than new build w
 4. Compare throughput, p50/p95/p99 latency, CPU, start-up time and cost per million requests, using the
    Grafana dashboard already in this repo.
 
-**Hardening I would do next**: webhooks instead of polling, TLS and Harbor-side scanning, an external secret
-store, a separate GitOps repository, and shared build caches in place of node-local ones.
+**Hardening I would do next**: webhooks instead of polling, TLS, image signing and Harbor-side scanning, an
+external secret store, a separate GitOps repository, and shared build caches in place of node-local ones.
 
 ## Known limitations
 
