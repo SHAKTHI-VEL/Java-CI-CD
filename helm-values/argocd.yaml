@@ -1,0 +1,17 @@
+# Argo CD on kind: plain HTTP behind ingress-nginx at argocd.local; no SSO or notifications.
+global:
+  domain: argocd.local
+configs:
+  params:
+    server.insecure: true
+  cm:
+    # Re-check Git every 3 minutes instead of the default; no inbound webhooks on kind.
+    timeout.reconciliation: 180s
+dex:
+  enabled: false
+notifications:
+  enabled: false
+server:
+  ingress:
+    enabled: true
+    ingressClassName: nginx

@@ -1,0 +1,27 @@
+# Applied once by hand (make argocd-app); Argo CD then keeps the cluster in sync with deploy/demo in Git.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/SHAKTHI-VEL/Java-CI-CD.git
+    targetRevision: main
+    path: deploy/demo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: demo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+  # Rollouts mutates Service selectors and replica counts during a blue-green switch; don't fight it.
+  ignoreDifferences:
+    - group: ""
+      kind: Service
+      jsonPointers:
+        - /spec/selector

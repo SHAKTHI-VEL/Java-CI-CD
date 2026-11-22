@@ -31,3 +31,7 @@ sonarqube-up:
 	kubectl --context kind-$(CLUSTER) apply -f manifests/sonarqube-postgres.yaml
 	helm --kube-context kind-$(CLUSTER) upgrade --install sonarqube sonarqube/sonarqube -n sonarqube \
 		-f helm-values/sonarqube.yaml --version 2026.5.1007 --timeout 15m
+
+.PHONY: argocd-app
+argocd-app:
+	kubectl --context kind-$(CLUSTER) apply -f deploy/argocd/application.yaml

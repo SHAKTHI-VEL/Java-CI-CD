@@ -1,0 +1,10 @@
+dashboard:
+  enabled: true
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - rollouts.local
+    paths:
+      - /
+    pathType: Prefix
