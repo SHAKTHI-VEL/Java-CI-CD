@@ -1,0 +1,62 @@
+# PostgreSQL for SonarQube (the chart no longer bundles one). Local kind only: password is in plain text.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sonarqube-postgres
+  namespace: sonarqube
+stringData:
+  POSTGRES_DB: sonar
+  POSTGRES_USER: sonar
+  POSTGRES_PASSWORD: sonar-local-pass
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sonarqube-postgres
+  namespace: sonarqube
+spec:
+  selector: { app: sonarqube-postgres }
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: sonarqube-postgres
+  namespace: sonarqube
+spec:
+  serviceName: sonarqube-postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: sonarqube-postgres }
+  template:
+    metadata:
+      labels: { app: sonarqube-postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          envFrom:
+            - secretRef: { name: sonarqube-postgres }
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "sonar", "-d", "sonar"]
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests: { storage: 2Gi }

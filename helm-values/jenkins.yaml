@@ -1,0 +1,168 @@
+# Jenkins controller on kind. Scaling = one ephemeral agent pod per build (Kubernetes plugin).
+controller:
+  admin:
+    username: admin
+    password: admin12345   # local kind only
+  numExecutors: 0           # every build runs in its own agent pod
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { cpu: "2", memory: 2Gi }
+  javaOpts: "-XX:MaxRAMPercentage=70"
+  serviceType: ClusterIP
+  probes:
+    # Plugin unpacking on first boot takes several minutes on a laptop; don't kill it mid-way.
+    startupProbe:
+      failureThreshold: 60
+      periodSeconds: 10
+      timeoutSeconds: 5
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hostName: jenkins.local
+  installPlugins:
+    - kubernetes
+    - workflow-aggregator
+    - git
+    - github
+    - configuration-as-code
+    - job-dsl
+    - credentials-binding
+    - sonar
+    - junit
+    - coverage
+    - htmlpublisher
+    - pipeline-stage-view
+    - timestamper
+    - ws-cleanup
+  installLatestPlugins: true
+  # Created out-of-band (kubectl create secret generic sonar-analysis --from-file=token=...); never stored in git.
+  additionalExistingSecrets:
+    - name: sonar-analysis
+      keyName: token
+    # Created out-of-band from the Harbor robot account "robot$jenkins".
+    - name: harbor-robot
+      keyName: username
+    - name: harbor-robot
+      keyName: password
+    # Read-only GitHub token for the private repo. Create it first (see README), or the pod cannot start.
+    - name: github-pat
+      keyName: username
+    - name: github-pat
+      keyName: password
+  JCasC:
+    defaultConfig: true
+    configScripts:
+      sonarqube: |
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  - string:
+                      scope: GLOBAL
+                      id: sonar-token
+                      description: SonarQube analysis token
+                      secret: "${sonar-analysis-token}"
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: harbor-robot
+                      description: Harbor robot account (push/pull on library)
+                      username: "${harbor-robot-username}"
+                      password: "${harbor-robot-password}"
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: github-pat
+                      description: Read-only GitHub token for SHAKTHI-VEL/Java-CI-CD
+                      username: "${github-pat-username}"
+                      password: "${github-pat-password}"
+        unclassified:
+          sonarGlobalConfiguration:
+            buildWrapperEnabled: true
+            installations:
+              - name: sonarqube
+                serverUrl: http://sonarqube-sonarqube.sonarqube.svc.cluster.local:9000
+                credentialsId: sonar-token
+      jobs: |
+        jobs:
+          - script: >
+              pipelineJob('java-ci-cd') {
+                description('Test, analyse, build (amd64+arm64), scan and push. Jenkinsfile lives in the repo.')
+                triggers { scm('H/5 * * * *') }   // poll every ~5 minutes; no inbound webhook on kind
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('https://github.com/SHAKTHI-VEL/Java-CI-CD.git')
+                          credentials('github-pat')
+                        }
+                        branches('*/main')
+                      }
+                    }
+                    scriptPath('Jenkinsfile')
+                    lightweight(true)
+                  }
+                }
+              }
+          - script: >
+              pipelineJob('scale-test') {
+                description('Milestone M3 check: trigger several builds at once and watch agent pods appear.')
+                parameters {
+                  // Distinct values stop Jenkins from collapsing simultaneous triggers into one queued build.
+                  stringParam('RUN_ID', '1', 'Any unique value')
+                }
+                definition {
+                  cps {
+                    sandbox(true)
+                    script('''
+                      pipeline {
+                        agent { label 'cicd' }
+                        stages {
+                          stage('Work') {
+                            steps {
+                              container('maven') { sh 'mvn -v | head -1; sleep 45' }
+                              container('trivy') { sh 'trivy --version | head -1' }
+                              container('jmeter') { sh 'jmeter --version 2>&1 | grep -i version | head -1 || true' }
+                              sh 'echo "agent pod: $HOSTNAME"'
+                            }
+                          }
+                        }
+                      }
+                    '''.stripIndent())
+                  }
+                }
+              }
+agent:
+  enabled: true   # must be true or the chart drops podTemplates; the default 'jenkins-agent' label is unused
+  podTemplates:
+    cicd: |
+      - name: cicd
+        label: cicd
+        serviceAccount: jenkins
+        idleMinutes: 0
+        containers:
+          - name: jnlp
+            image: jenkins/inbound-agent:latest-jdk21
+            resourceRequestCpu: "100m"
+            resourceRequestMemory: "128Mi"
+            resourceLimitMemory: "512Mi"
+          - name: maven
+            image: maven:3.9-eclipse-temurin-21
+            command: sleep
+            args: 99d
+            resourceRequestCpu: "200m"
+            resourceRequestMemory: "128Mi"
+            resourceLimitMemory: "2Gi"
+          - name: trivy
+            image: aquasec/trivy:latest
+            command: sleep
+            args: 99d
+            resourceRequestCpu: "100m"
+            resourceRequestMemory: "64Mi"
+            resourceLimitMemory: "1Gi"
+          - name: jmeter
+            image: justb4/jmeter:5.5
+            command: sleep
+            args: 99d
+            resourceRequestCpu: "100m"
+            resourceRequestMemory: "128Mi"
+            resourceLimitMemory: "1Gi"

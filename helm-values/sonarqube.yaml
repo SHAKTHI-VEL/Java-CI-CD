@@ -1,0 +1,39 @@
+# SonarQube Community Build on kind, backed by manifests/sonarqube-postgres.yaml.
+community:
+  enabled: true
+jdbcOverwrite:
+  enabled: true
+  jdbcUrl: jdbc:postgresql://sonarqube-postgres.sonarqube.svc.cluster.local:5432/sonar
+  jdbcUsername: sonar
+  jdbcPassword: sonar-local-pass
+# Host vm.max_map_count is already >= 524288, so skip the privileged init containers.
+initSysctl:
+  enabled: false
+initFs:
+  enabled: false
+# Keep the three SonarQube JVMs small enough for a laptop running the whole stack.
+jvmOpts: "-Xms256m -Xmx512m"
+jvmCeOpts: "-Xms256m -Xmx768m"
+sonarProperties:
+  sonar.search.javaOpts: "-Xms512m -Xmx512m"
+  # Quality-gate webhook targets Jenkins on a private cluster IP, which SonarQube blocks by default.
+  sonar.validateWebhooks: "false"
+resources:
+  requests: { cpu: 300m, memory: 2Gi, ephemeral-storage: 1Gi }
+  limits: { cpu: "2", memory: 3Gi, ephemeral-storage: 5Gi }
+persistence:
+  enabled: true
+  size: 5Gi
+ingress:
+  enabled: true
+  ingressClassName: nginx
+  hosts:
+    - name: sonar.local
+      path: /
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 64m
+tests:
+  enabled: false
+
+# Required by the chart; only guards the /api/monitoring endpoints. Local kind only.
+monitoringPasscode: "local-monitoring-passcode"
