@@ -32,7 +32,7 @@ spec:
               containerPort: 8080
           env:
             - name: APP_VERSION
-              value: "17-cf3c9bf"
+              value: "21-cb53855"
           readinessProbe:
             httpGet: { path: /actuator/health/readiness, port: http }
             initialDelaySeconds: 10
