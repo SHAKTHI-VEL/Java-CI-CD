@@ -7,4 +7,4 @@ resources:
 # The pipeline bumps this tag (and APP_VERSION) when it publishes a new image.
 images:
   - name: harbor.local/library/demo
-    newTag: 4-ead14e3
+    newTag: 6-0b8687e
