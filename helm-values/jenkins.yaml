@@ -150,6 +150,15 @@ agent:
         label: cicd
         serviceAccount: jenkins
         idleMinutes: 0
+        # Node-local caches so repeat builds don't re-download Maven dependencies or the Trivy database.
+        # hostPath is fine on kind (each node is a container); on EKS swap for an EBS/EFS-backed volume.
+        volumes:
+          - hostPathVolume:
+              hostPath: /var/cache/jenkins/m2
+              mountPath: /root/.m2/repository
+          - hostPathVolume:
+              hostPath: /var/cache/jenkins/trivy
+              mountPath: /root/.cache/trivy
         containers:
           - name: jnlp
             image: jenkins/inbound-agent:latest-jdk21

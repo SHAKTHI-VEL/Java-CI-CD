@@ -3,6 +3,11 @@
 pipeline {
   agent { label 'cicd' }
 
+  parameters {
+    booleanParam(name: 'FORCE_BUILD', defaultValue: false,
+                 description: 'Run the full pipeline even when only non-app files changed')
+  }
+
   options {
     timestamps()
     timeout(time: 45, unit: 'MINUTES')
@@ -41,7 +46,7 @@ pipeline {
           def changed = sh(returnStdout: true, script: "git diff --name-only ${base} HEAD || true").trim()
           def relevant = changed.readLines().any { it.startsWith('app/') || it == 'Jenkinsfile' }
           // An empty diff means a manual re-run of an already-built commit: build it.
-          env.SKIP_CI = (changed && !relevant) ? 'true' : 'false'
+          env.SKIP_CI = (!params.FORCE_BUILD && changed && !relevant) ? 'true' : 'false'
           if (env.SKIP_CI == 'true') {
             currentBuild.result = 'NOT_BUILT'
             currentBuild.description = 'No app or pipeline changes, build skipped'
