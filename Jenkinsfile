@@ -33,7 +33,11 @@ pipeline {
           // Git polling is ls-remote only, so it cannot filter by path. Decide here instead:
           // only app/ or the Jenkinsfile changing justifies a build; manifests, Helm values and
           // docs must not rebuild (or loop on the pipeline's own deploy/ commits).
-          def base = env.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: 'HEAD~1'
+          // Compare with the previous build's commit whatever its result. Using the last *successful*
+          // build would re-run a failed commit whenever the pipeline's own deploy/ commit lands,
+          // looping forever until something passes.
+          def base = env.GIT_PREVIOUS_COMMIT ?: 'HEAD~1'
+          echo "Change detection base: ${base}"
           def changed = sh(returnStdout: true, script: "git diff --name-only ${base} HEAD || true").trim()
           def relevant = changed.readLines().any { it.startsWith('app/') || it == 'Jenkinsfile' }
           // An empty diff means a manual re-run of an already-built commit: build it.
