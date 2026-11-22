@@ -8,7 +8,7 @@ resources:
 # The pipeline bumps this tag (and APP_VERSION) when it publishes a new image.
 images:
   - name: harbor.local/library/demo
-    newTag: 13-8060abd
+    newTag: 17-cf3c9bf
 
 # Grafana picks up any ConfigMap labelled grafana_dashboard=1 (sidecar searches all namespaces),
 # so the dashboard is versioned in Git and deployed by Argo CD like everything else.
