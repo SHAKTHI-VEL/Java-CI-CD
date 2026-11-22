@@ -144,8 +144,11 @@ And the happy path, measured:
 - **Multi-arch**: Harbor holds each tag as an image index containing both `linux/amd64` and `linux/arm64`;
   only amd64 runs on kind.
 
-End-to-end, a full release takes about **11 minutes** (build #17: 11 min 25 s), dominated by the two image
-builds and the Trivy scan.
+End-to-end, a full release takes about **6 minutes** with warm node-local caches (build #21: 6 min 6 s) and
+about **11 minutes** cold (build #17: 11 min 25 s). The difference is Maven dependencies (80 s → 26 s) and
+Trivy's databases and layer cache (196 s → 2 s); the two image builds (about 2.5 minutes) are the largest
+remaining cost. The warm figure assumes unchanged base layers, so a change that alters many layers will
+scan more slowly.
 
 ## Design decisions
 

@@ -110,8 +110,8 @@ reload from disk (`POST /reload`, or *Manage Jenkins → Reload Configuration fr
 | Demonstrate Jenkins scaling | Run `scale-test` with five different `RUN_ID`s at once and watch `kubectl -n jenkins get pods -w` |
 | Tear everything down | `make cluster-down` |
 
-Builds take about 11 minutes end to end. The release stages (commit tag → preview → load test → promote)
-add roughly two minutes after the image is pushed.
+Builds take about 6 minutes with warm node caches and about 11 minutes cold. The release stages
+(commit tag → preview → load test → promote) account for roughly two minutes after the image is pushed.
 
 ## 4. Troubleshooting
 
